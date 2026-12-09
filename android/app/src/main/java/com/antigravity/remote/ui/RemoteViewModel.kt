@@ -45,6 +45,7 @@ data class RemoteUiState(
     val activeRoute: String? = null,
     val ideConversations: List<IdeConversation> = emptyList(),
     val ideConversationsLoading: Boolean = false,
+    val modelsLoading: Boolean = false,
     val update: UpdateChecker.State = UpdateChecker.State.Idle
 ) {
     val isOnline: Boolean
@@ -65,6 +66,9 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             if (status == ConnectionStatus.CONNECTED && !wasConnected) {
                 loadWorkspaces()
                 loadFiles(_uiState.value.currentFilePath)
+                if (_uiState.value.bridgeStatus.agent.models.isEmpty() && _uiState.value.bridgeStatus.agent.available) {
+                    loadAgentModels()
+                }
             }
         }
 
@@ -173,6 +177,43 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         if (prompt.isBlank()) return
         viewModelScope.launch {
             client.sendPrompt(prompt).onFailure { toast(it) }
+        }
+    }
+
+    fun loadAgentModels() {
+        if (_uiState.value.modelsLoading) return
+        _uiState.update { it.copy(modelsLoading = true) }
+        viewModelScope.launch {
+            client.fetchAgentModels()
+                .onSuccess { (currentId, models) ->
+                    _uiState.update { state ->
+                        val updatedAgent = state.bridgeStatus.agent.copy(
+                            currentModelId = currentId ?: state.bridgeStatus.agent.currentModelId,
+                            models = models
+                        )
+                        state.copy(
+                            bridgeStatus = state.bridgeStatus.copy(agent = updatedAgent),
+                            modelsLoading = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(modelsLoading = false) }
+                    toast(err)
+                }
+        }
+    }
+
+    fun setAgentModel(modelId: String) {
+        viewModelScope.launch {
+            client.setAgentModel(modelId)
+                .onSuccess {
+                    _uiState.update { state ->
+                        val updatedAgent = state.bridgeStatus.agent.copy(currentModelId = modelId)
+                        state.copy(bridgeStatus = state.bridgeStatus.copy(agent = updatedAgent))
+                    }
+                }
+                .onFailure { toast(it) }
         }
     }
 

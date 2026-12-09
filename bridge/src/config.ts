@@ -12,6 +12,8 @@ export interface BridgeConfig {
   workspaces: string[];
   /** Optional override for the Antigravity CLI (agy) path. */
   agentCommand?: string;
+  /** Preferred model ID for the Antigravity CLI agent. */
+  agentModel?: string;
   /** Optional override for the Antigravity IDE launcher (antigravity-ide.cmd). */
   ideCli?: string;
   /** Shell used by the terminal tab. */

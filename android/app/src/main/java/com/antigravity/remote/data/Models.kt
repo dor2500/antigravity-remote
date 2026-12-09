@@ -94,6 +94,11 @@ enum class AgentState(val wire: String, @StringRes val label: Int) {
     }
 }
 
+data class AgentModel(
+    val id: String,
+    val name: String
+)
+
 data class AgentInfo(
     val mode: String = "cli",
     val conversationId: String? = null,
@@ -101,7 +106,9 @@ data class AgentInfo(
     val state: AgentState = AgentState.OFFLINE,
     val title: String? = null,
     val queued: Int = 0,
-    val lastError: String? = null
+    val lastError: String? = null,
+    val currentModelId: String? = null,
+    val models: List<AgentModel> = emptyList()
 )
 
 data class BridgeStatus(

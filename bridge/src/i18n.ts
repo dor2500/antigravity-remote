@@ -53,6 +53,7 @@ const HEBREW: Record<string, string> = {
   "No command is running": "שום פקודה לא רצה",
   "Stopped: {0}": "נעצר: {0}",
   "cd: no such folder: {0}": "cd: אין תיקייה כזו: {0}",
+  "Model: {0}": "מודל: {0}",
 };
 
 export function t(english: string, ...args: unknown[]): string {

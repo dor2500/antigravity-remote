@@ -56,6 +56,8 @@ class MainActivity : AppCompatActivity() {
                         openIdeConversation = vm::openIdeConversation,
                         newIdeConversation = vm::newIdeConversation,
                         closeIdeConversation = vm::closeIdeConversation,
+                        loadAgentModels = vm::loadAgentModels,
+                        setAgentModel = vm::setAgentModel,
                         openSettings = { showSettings = true }
                     )
                 }

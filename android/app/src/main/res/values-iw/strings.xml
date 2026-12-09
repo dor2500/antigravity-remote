@@ -85,6 +85,11 @@
     <string name="menu_leave_ide">צא משיחת ה-IDE</string>
     <string name="menu_new_session">שיחה חדשה</string>
     <string name="menu_retry">שלח שוב את ההודעה האחרונה</string>
+    <string name="model_select">בחר מודל</string>
+    <string name="model_sheet_title">מודל הסוכן</string>
+    <string name="model_loading">טוען מודלים...</string>
+    <string name="model_none">אין מודלים זמינים</string>
+    <string name="model_default">מודל</string>
     <string name="permission_title">הסוכן רוצה %1$s</string>
     <string name="verb_execute">להריץ פקודה</string>
     <string name="verb_edit">לערוך קובץ</string>

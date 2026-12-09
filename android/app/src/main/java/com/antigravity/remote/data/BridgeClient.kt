@@ -258,6 +258,22 @@ class BridgeClient(
         post(p, "/api/prompt", JSONObject().put("prompt", prompt)) { it.optString("mode") }
     }
 
+    suspend fun fetchAgentModels(): Result<Pair<String?, List<AgentModel>>> = call { p ->
+        get(p, "/api/agent/models") { body ->
+            val current = body.optNullableString("currentModelId")
+            val models = body.optJSONArray("models").objects().mapNotNull {
+                val id = it.optString("modelId")
+                val name = it.optString("name")
+                if (id.isNotEmpty() && name.isNotEmpty()) AgentModel(id, name) else null
+            }
+            current to models
+        }
+    }
+
+    suspend fun setAgentModel(modelId: String): Result<String> = call { p ->
+        post(p, "/api/agent/model", JSONObject().put("modelId", modelId)) { it.optString("name") }
+    }
+
     suspend fun runTerminal(command: String): Result<Unit> = call { p ->
         post(p, "/api/terminal", JSONObject().put("command", command)) { }
     }
@@ -344,7 +360,13 @@ class BridgeClient(
                 state = AgentState.from(agent.optString("state")),
                 title = agent.optNullableString("title"),
                 queued = agent.optInt("queued"),
-                lastError = agent.optNullableString("lastError")
+                lastError = agent.optNullableString("lastError"),
+                currentModelId = agent.optNullableString("currentModelId"),
+                models = agent.optJSONArray("models").objects().mapNotNull {
+                    val id = it.optString("modelId")
+                    val name = it.optString("name")
+                    if (id.isNotEmpty() && name.isNotEmpty()) AgentModel(id, name) else null
+                }
             ),
             terminalRunning = terminal.optBoolean("running"),
             terminalCommand = terminal.optNullableString("command"),

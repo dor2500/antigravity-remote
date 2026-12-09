@@ -113,6 +113,8 @@ data class RemoteActions(
     val openIdeConversation: (String) -> Unit,
     val newIdeConversation: (String) -> Unit,
     val closeIdeConversation: () -> Unit,
+    val loadAgentModels: () -> Unit,
+    val setAgentModel: (String) -> Unit,
     val openSettings: () -> Unit
 )
 
@@ -232,7 +234,9 @@ fun RemoteControlScreen(uiState: RemoteUiState, actions: RemoteActions) {
                         actions.loadIdeConversations()
                         showIdeConversations = true
                     },
-                    onLeaveIdeConversation = actions.closeIdeConversation
+                    onLeaveIdeConversation = actions.closeIdeConversation,
+                    onLoadModels = actions.loadAgentModels,
+                    onSelectModel = actions.setAgentModel
                 )
                 Tab.TERMINAL -> TerminalTab(
                     uiState = uiState,

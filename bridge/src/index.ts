@@ -16,7 +16,7 @@ import { AddressRelay } from "./relay";
 import { setLanguage, t } from "./i18n";
 import { TerminalSession } from "./terminal";
 
-const VERSION = "1.3.1";
+const VERSION = "1.3.2";
 
 const cli = parseCli(process.argv.slice(2));
 const config = loadOrCreateConfig(cli);
@@ -36,7 +36,7 @@ const scheduleStatus = (): void => {
   }, 50);
 };
 const agentCommand = resolveAgentCommand(config.agentCommand);
-const agent = new AgentSession(hub, () => config.activeWorkspace, agentCommand, scheduleStatus);
+const agent = new AgentSession(hub, () => config.activeWorkspace, agentCommand, scheduleStatus, config.agentModel);
 const ideChat = new IdeHubSession(hub, agentCommand, scheduleStatus);
 const terminal = new TerminalSession(hub, config.shell, config.activeWorkspace, scheduleStatus);
 
@@ -58,6 +58,8 @@ function buildStatus(): Record<string, unknown> {
       permission: ideChat.active ? ideChat.permission : agent.permission,
       commands: agent.commands,
       conversationId: ideChat.conversationId,
+      currentModelId: agent.currentModelId,
+      models: agent.availableModels,
     },
     terminal: {
       running: terminal.running,
@@ -265,6 +267,26 @@ app.post("/api/prompt", async (req, res) => {
   try {
     const mode = await handlePrompt(bodyString(req, "prompt"));
     res.json({ ok: true, mode });
+  } catch (err) {
+    fail(res, 400, err);
+  }
+});
+
+app.get("/api/agent/models", async (_req, res) => {
+  try {
+    res.json(await agent.getModels());
+  } catch (err) {
+    fail(res, 400, err);
+  }
+});
+
+app.post("/api/agent/model", async (req, res) => {
+  try {
+    const modelId = bodyString(req, "modelId");
+    const name = await agent.setModel(modelId);
+    config.agentModel = modelId;
+    saveConfig(config);
+    res.json({ ok: true, modelId, name });
   } catch (err) {
     fail(res, 400, err);
   }

@@ -85,6 +85,11 @@
     <string name="menu_leave_ide">Leave IDE conversation</string>
     <string name="menu_new_session">New conversation</string>
     <string name="menu_retry">Send the last message again</string>
+    <string name="model_select">Select model</string>
+    <string name="model_sheet_title">Agent model</string>
+    <string name="model_loading">Loading models…</string>
+    <string name="model_none">No models available</string>
+    <string name="model_default">Model</string>
     <string name="permission_title">The agent wants to %1$s</string>
     <string name="verb_execute">run a command</string>
     <string name="verb_edit">edit a file</string>

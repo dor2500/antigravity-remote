@@ -3,8 +3,10 @@ package com.antigravity.remote.ui.screens
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.antigravity.remote.R
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,29 +19,39 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.antigravity.remote.data.AgentModel
 import com.antigravity.remote.data.AgentState
 import com.antigravity.remote.data.PermissionRequest
 import com.antigravity.remote.ui.RemoteUiState
@@ -72,6 +85,7 @@ import com.antigravity.remote.ui.theme.StatusRed
 import com.antigravity.remote.ui.theme.TextPrimary
 import com.antigravity.remote.ui.theme.TextSecondary
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AgentTab(
     uiState: RemoteUiState,
@@ -79,12 +93,31 @@ fun AgentTab(
     onAction: (String) -> Unit,
     onCopy: (String, Int) -> Unit,
     onShowIdeConversations: () -> Unit,
-    onLeaveIdeConversation: () -> Unit
+    onLeaveIdeConversation: () -> Unit,
+    onLoadModels: () -> Unit,
+    onSelectModel: (String) -> Unit
 ) {
     var prompt by rememberSaveable { mutableStateOf("") }
+    var showModelSheet by remember { mutableStateOf(false) }
     val agent = uiState.bridgeStatus.agent
     val inIde = agent.mode == "ide"
     val busy = agent.state == AgentState.WORKING || agent.state == AgentState.AWAITING_PERMISSION || agent.state == AgentState.STARTING
+    val currentModelName = remember(agent.currentModelId, agent.models) {
+        agent.models.firstOrNull { it.id == agent.currentModelId }?.name ?: agent.currentModelId
+    }
+
+    if (showModelSheet) {
+        ModelSelectorSheet(
+            models = agent.models,
+            currentModelId = agent.currentModelId,
+            loading = uiState.modelsLoading,
+            onDismiss = { showModelSheet = false },
+            onSelect = { modelId ->
+                onSelectModel(modelId)
+                showModelSheet = false
+            }
+        )
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -131,6 +164,24 @@ fun AgentTab(
                 onShowIdeConversations = onShowIdeConversations,
                 onLeaveIdeConversation = onLeaveIdeConversation
             )
+        }
+
+        if (!inIde && agent.available) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ModelSelectorChip(
+                    label = currentModelName ?: stringResource(R.string.model_default),
+                    loading = uiState.modelsLoading && agent.models.isEmpty(),
+                    onClick = {
+                        if (agent.models.isEmpty()) onLoadModels()
+                        showModelSheet = true
+                    }
+                )
+            }
         }
 
         LogList(
@@ -317,5 +368,126 @@ private fun ActionButton(
         Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))
         Text(label, fontSize = 12.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun ModelSelectorChip(
+    label: String,
+    loading: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = BgTertiary,
+        border = BorderStroke(1.dp, BorderSubtle)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (loading) {
+                CircularProgressIndicator(modifier = Modifier.size(13.dp), strokeWidth = 2.dp, color = AccentBlue)
+            } else {
+                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = AccentBlue, modifier = Modifier.size(14.dp))
+            }
+            Spacer(Modifier.width(6.dp))
+            Ltr {
+                Text(
+                    text = label,
+                    fontSize = 12.sp,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+            }
+            Spacer(Modifier.width(4.dp))
+            Icon(Icons.Default.KeyboardArrowDown, contentDescription = stringResource(R.string.model_select), tint = TextSecondary, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ModelSelectorSheet(
+    models: List<AgentModel>,
+    currentModelId: String?,
+    loading: Boolean,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = BgSecondary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 24.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.model_sheet_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+            )
+            HorizontalDivider(color = BorderSubtle)
+            when {
+                loading && models.isEmpty() -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = AccentBlue)
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(R.string.model_loading), color = TextSecondary, fontSize = 14.sp)
+                    }
+                }
+                models.isEmpty() -> {
+                    Text(
+                        text = stringResource(R.string.model_none),
+                        color = TextSecondary,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(20.dp)
+                    )
+                }
+                else -> {
+                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                        items(models, key = { it.id }) { model ->
+                            val selected = model.id == currentModelId
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelect(model.id) }
+                                    .background(if (selected) AccentBlue.copy(alpha = 0.12f) else Color.Transparent)
+                                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    Ltr {
+                                        Text(
+                                            text = model.name,
+                                            color = if (selected) AccentBlue else TextPrimary,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                            fontSize = 15.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                if (selected) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(Icons.Default.Check, contentDescription = null, tint = AccentBlue, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

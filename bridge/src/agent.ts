@@ -16,6 +16,11 @@ import { commandLine, killTree } from "./proc";
 
 export type AgentState = "offline" | "starting" | "idle" | "working" | "awaiting_permission" | "error";
 
+export interface AgentModel {
+  modelId: string;
+  name: string;
+}
+
 interface PermissionOption {
   optionId: string;
   name: string;
@@ -76,18 +81,24 @@ export class AgentSession {
   private userStreamId: string | null = null;
   private streamCounter = 0;
   private lastPrompt: string | null = null;
+  private preferredModelId: string | null = null;
 
   state: AgentState = "offline";
   title: string | null = null;
   lastError: string | null = null;
   commands: string[] = [];
+  availableModels: AgentModel[] = [];
+  currentModelId: string | null = null;
 
   constructor(
     private readonly hub: EventHub,
     private readonly getWorkspace: () => string,
     private readonly command: string | null,
-    private readonly onStateChange: () => void
-  ) {}
+    private readonly onStateChange: () => void,
+    initialModel?: string
+  ) {
+    this.preferredModelId = initialModel?.trim() || null;
+  }
 
   get available(): boolean {
     return this.command !== null;
@@ -105,6 +116,31 @@ export class AgentSession {
     if (!this.pendingPermission) return null;
     const { title, kind, detail, options } = this.pendingPermission;
     return { title, kind, detail, options };
+  }
+
+  /** Returns available models, starting an ACP session if the list has not been fetched yet. */
+  async getModels(): Promise<{ currentModelId: string | null; models: AgentModel[] }> {
+    if (this.availableModels.length === 0 && this.command) {
+      await this.ensureSession();
+    }
+    return { currentModelId: this.currentModelId, models: this.availableModels };
+  }
+
+  /** Switches the active ACP session's model and remembers it for future sessions. */
+  async setModel(modelId: string): Promise<string> {
+    const trimmed = modelId.trim();
+    if (!trimmed) throw new Error("Model ID is empty");
+    if (!this.command) {
+      throw new Error(t("Antigravity CLI (agy) was not found on the PC. Install Antigravity and run agy once."));
+    }
+    this.preferredModelId = trimmed;
+    await this.ensureSession();
+    await this.request("session/set_model", { sessionId: this.sessionId, modelId: trimmed });
+    this.currentModelId = trimmed;
+    const label = this.availableModels.find((m) => m.modelId === trimmed)?.name ?? trimmed;
+    this.hub.log("agent", "system", t("Model: {0}", label));
+    this.onStateChange();
+    return label;
   }
 
   /** Queue a prompt; it is sent as soon as the agent is idle. */
@@ -255,6 +291,23 @@ export class AgentSession {
     }
     this.sessionId = String(session?.sessionId ?? "");
     if (!this.sessionId) throw new Error("Agent did not return a session id");
+    const rawModels = session?.models?.availableModels;
+    if (Array.isArray(rawModels)) {
+      this.availableModels = rawModels
+        .filter((m: any) => typeof m?.modelId === "string" && typeof m?.name === "string")
+        .map((m: any) => ({ modelId: m.modelId as string, name: m.name as string }));
+    }
+    const serverModel = typeof session?.models?.currentModelId === "string" ? (session.models.currentModelId as string) : null;
+    if (this.preferredModelId && this.preferredModelId !== serverModel) {
+      try {
+        await this.request("session/set_model", { sessionId: this.sessionId, modelId: this.preferredModelId });
+        this.currentModelId = this.preferredModelId;
+      } catch {
+        this.currentModelId = serverModel;
+      }
+    } else {
+      this.currentModelId = serverModel;
+    }
     this.sessionCwd = workspace;
     this.title = null;
     this.lastError = null;
@@ -300,7 +353,7 @@ export class AgentSession {
     await this.request("initialize", {
       protocolVersion: 1,
       clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-      clientInfo: { name: "antigravity-remote-bridge", version: "1.3.1" },
+      clientInfo: { name: "antigravity-remote-bridge", version: "1.3.2" },
     });
     this.procCwd = workspace;
   }
